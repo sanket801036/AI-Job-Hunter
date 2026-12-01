@@ -1,0 +1,33 @@
+name: Update search profile
+
+# Manual-only admin task. The scan workflow searches whatever keywords are
+# stored in the database's search_profiles table, and that row is only ever
+# created once (on the very first scan) - changing SEARCH_KEYWORDS afterwards
+# does nothing. Run this by hand whenever the keywords need to change.
+on:
+  workflow_dispatch:
+    inputs:
+      profile_name:
+        description: "Search profile to update (matches the name column)"
+        default: "AI Engineer"
+      keywords:
+        description: "Comma-separated keywords, e.g. AI Engineer,GenAI Engineer,LLM Engineer"
+        required: true
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - run: python scripts/update_search_profile.py "${{ inputs.profile_name }}" "${{ inputs.keywords }}"
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
