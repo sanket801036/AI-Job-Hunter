@@ -34,6 +34,7 @@ class JobCard:
     location: str
     url: str
     posted_on: date | None
+    company_url: str = ""  # LinkedIn company page, used to look up the employee count
 
     @property
     def posted_at(self) -> datetime | None:
@@ -56,6 +57,8 @@ def parse_cards(html: str) -> list[JobCard]:
             continue
         job_id = m.group(1)
         link = div.select_one("a.base-card__full-link")
+        subtitle = div.select_one(".base-search-card__subtitle")
+        company_link = subtitle.select_one("a[href]") if subtitle else None
         posted = div.select_one("time")
         posted_on = None
         if posted and posted.get("datetime"):
@@ -72,6 +75,7 @@ def parse_cards(html: str) -> list[JobCard]:
                 # tracking params removed so the link is short and stable
                 url=f"https://www.linkedin.com/jobs/view/{job_id}/" if not link else link["href"].split("?")[0],
                 posted_on=posted_on,
+                company_url=company_link["href"].split("?")[0] if company_link else "",
             )
         )
     return cards

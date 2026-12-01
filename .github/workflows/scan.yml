@@ -45,5 +45,7 @@ jobs:
           AI_PROVIDERS: gemini,gemini2,groq,mistral,cerebras
           SEARCH_KEYWORDS: ${{ vars.SEARCH_KEYWORDS || 'AI Engineer,GenAI Engineer,LLM Engineer' }}
           SEARCH_HOURS: ${{ vars.SEARCH_HOURS || '6' }}
+          MIN_COMPANY_SIZE: ${{ vars.MIN_COMPANY_SIZE || '501' }}
+          NOTIFY_UNKNOWN_COMPANY_SIZE: ${{ vars.NOTIFY_UNKNOWN_COMPANY_SIZE || 'true' }}
           SCAN_SOURCE: ${{ inputs.source || 'github' }}
           NOTIFY_SUMMARY: ${{ inputs.notify_summary || 'false' }}

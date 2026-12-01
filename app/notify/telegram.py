@@ -26,6 +26,18 @@ def looks_reposted(posted_ago: str, applicants: str) -> bool:
     return fresh and many
 
 
+def size_line(job) -> tuple[str, bool]:
+    """(text for the company line, is the size unconfirmed)."""
+    band = getattr(job, "company_size_band", "") or ""
+    minimum = getattr(job, "company_size_min", None)
+    threshold = get_settings().min_company_size
+    if not band:
+        return "", threshold > 0
+    # a band that straddles the threshold was let through as "cannot tell"
+    unsure = threshold > 0 and (minimum is None or minimum < threshold)
+    return f"👥 {band}", unsure
+
+
 def format_job(job, verdict) -> str:
     """HTML message for one job. `job` and `verdict` can be ORM rows or any object with
     the same attributes."""
@@ -47,11 +59,16 @@ def format_job(job, verdict) -> str:
     if len(jd) > JD_PREVIEW_CHARS:
         jd = jd[:JD_PREVIEW_CHARS].rsplit(" ", 1)[0] + " ..."
 
+    size, size_unsure = size_line(job)
+    company = "  ·  ".join(x for x in [f"🏢 {_e(job.company)}", _e(size), f"📍 {_e(job.location)}"] if x)
     lines = [
         f"🟢 <b>{_e(job.title)}</b>",
-        f"🏢 {_e(job.company)}  ·  📍 {_e(job.location)}",
+        company,
         f"📊 {_e(facts)}",
     ]
+    if size_unsure:
+        lines.append("❓ <i>Company size could not be confirmed as "
+                     f"{get_settings().min_company_size}+ employees — check before applying</i>")
     if looks_reposted(getattr(job, "posted_ago", ""), job.applicants):
         lines.append("\u267b\ufe0f <i>Likely a repost: many applicants already, apply only if it is a strong fit</i>")
     if verdict.matched_skills:

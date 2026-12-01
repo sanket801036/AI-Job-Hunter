@@ -58,6 +58,7 @@ class Job(Base):
     company: Mapped[str] = mapped_column(String(200), default="")
     location: Mapped[str] = mapped_column(String(200), default="")
     url: Mapped[str] = mapped_column(String(500))
+    company_url: Mapped[str] = mapped_column(String(500), default="")
     posted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     found_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     search_profile_id: Mapped[int | None] = mapped_column(ForeignKey("search_profiles.id"))
@@ -70,6 +71,12 @@ class Job(Base):
     posted_ago: Mapped[str] = mapped_column(String(50), default="")  # e.g. "42 minutes ago" when first read
     easy_apply: Mapped[bool | None] = mapped_column(Boolean)
     apply_url: Mapped[str] = mapped_column(String(1000), default="")
+
+    # employee count, copied from the company when the job was judged. Empty band = we
+    # could not read it; max None means an open-ended band like "10,001+".
+    company_size_band: Mapped[str] = mapped_column(String(50), default="")
+    company_size_min: Mapped[int | None] = mapped_column(Integer)
+    company_size_max: Mapped[int | None] = mapped_column(Integer)
 
     # new -> evaluated -> notified, then my action: applied / skipped / saved
     status: Mapped[str] = mapped_column(String(20), default="new", index=True)
@@ -184,6 +191,14 @@ class Company(Base):
     category: Mapped[str] = mapped_column(String(30), default="")
     website: Mapped[str] = mapped_column(String(500), default="")
     blocked: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    # LinkedIn employee count, looked up once and reused: the company page is rate
+    # limited hard, so re-reading it on every scan would get us blocked.
+    linkedin_url: Mapped[str] = mapped_column(String(500), default="")
+    size_band: Mapped[str] = mapped_column(String(50), default="")
+    size_min: Mapped[int | None] = mapped_column(Integer)
+    size_max: Mapped[int | None] = mapped_column(Integer)
+    size_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     notes: Mapped[str] = mapped_column(Text, default="")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
 

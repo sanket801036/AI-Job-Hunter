@@ -39,6 +39,23 @@ class Verdict(BaseModel):
             return 0
 
 
+def size_filter(size, minimum: int, unknown_ok: bool) -> str | None:
+    """Reason to skip a job because the company is too small, or None to continue.
+
+    `size` is a CompanySize or None. A band that straddles the threshold counts as
+    unknown: "201-500" is clearly below, but a bare "400+ on LinkedIn" is a floor and
+    the real company may well be bigger.
+    """
+    if minimum <= 0:
+        return None
+    over = size.over(minimum) if size is not None else None
+    if over is True:
+        return None
+    if over is False:
+        return f"company too small ({size.band})"
+    return None if unknown_ok else "company size unknown"
+
+
 def pre_filter(title: str, company: str, profile: dict | None = None) -> str | None:
     """Reason to skip without asking the LLM, or None to continue."""
     profile = profile or get_profile()

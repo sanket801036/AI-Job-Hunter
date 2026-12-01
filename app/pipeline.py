@@ -3,7 +3,7 @@ every 10 minutes; it can also be run by hand with `python -m app.pipeline`.
 
 Job statuses written here:
   new          found, not judged yet (LLM was down) - retried next run
-  filtered     skipped by a fixed rule before any LLM call
+  filtered     skipped by a fixed rule before any LLM call (skip list, title, company too small)
   not_eligible judged, not a fit
   eligible     judged a fit but not sent (Telegram down or per-run limit hit)
   notified     sent to Telegram
@@ -18,8 +18,8 @@ from sqlalchemy import select
 
 from app.config import get_settings
 from app.db import init_db, release_lock, session_scope, try_lock
-from app.filters import effective_profile, get_setting, set_setting
-from app.judge import judge, pre_filter
+from app.filters import company_size, effective_profile, get_setting, set_setting
+from app.judge import judge, pre_filter, size_filter
 from app.linkedin.detail import fetch_detail
 from app.linkedin import search as search_mod
 from app.linkedin.search import HEADERS, dedupe, search
@@ -31,6 +31,7 @@ log = logging.getLogger("pipeline")
 
 MAX_NEW_JOBS_PER_RUN = 30  # keeps one run well inside the 10 minute window
 MAX_NOTIFICATIONS_PER_RUN = 10
+COMPANY_FETCH_PAUSE = (4, 7)  # the company page blocks quicker than the job pages
 LOCK_SECONDS = 15 * 60  # a crashed run frees the lock after this
 
 
@@ -60,15 +61,33 @@ def collect_new_jobs(session, client: httpx.Client, stats: dict | None = None) -
                 seen.add(card.linkedin_id)
                 session.add(Job(linkedin_id=card.linkedin_id, title=card.title, company=card.company,
                                 location=card.location, url=card.url, posted_at=card.posted_at,
-                                search_profile_id=profile.id))
+                                company_url=card.company_url, search_profile_id=profile.id))
                 added += 1
             time.sleep(random.uniform(2, 4))
     session.flush()
     return added
 
 
+def check_company_size(session, job: Job, client: httpx.Client) -> str | None:
+    """Look up how many people the company has and return a reason to skip, or None.
+
+    Runs before the job detail request and the LLM call, so a company that is too
+    small costs one cached lookup instead of a scrape plus tokens.
+    """
+    s = get_settings()
+    if s.min_company_size <= 0:
+        return None
+    size, fetched = company_size(session, job.company, job.company_url, client=client)
+    job.company_size_band = size.band if size else ""
+    job.company_size_min = size.minimum if size else None
+    job.company_size_max = size.maximum if size else None
+    if fetched:
+        time.sleep(random.uniform(*COMPANY_FETCH_PAUSE))
+    return size_filter(size, s.min_company_size, s.notify_unknown_company_size)
+
+
 def process_job(session, job: Job, client: httpx.Client, profile: dict) -> str:
-    reason = pre_filter(job.title, job.company, profile)
+    reason = pre_filter(job.title, job.company, profile) or check_company_size(session, job, client)
     if reason:
         session.add(Evaluation(job=job, reason=reason, provider="rule"))
         job.status = "filtered"
@@ -193,7 +212,7 @@ def fetch_now(profile_ids: list[int], hours: int, under_10: bool, work_types: st
                     seen.add(card.linkedin_id)
                     session.add(Job(linkedin_id=card.linkedin_id, title=card.title, company=card.company,
                                     location=card.location, url=card.url, posted_at=card.posted_at,
-                                    search_profile_id=profile.id))
+                                    company_url=card.company_url, search_profile_id=profile.id))
                     added += 1
                 time.sleep(random.uniform(1, 2))
     return added

@@ -41,6 +41,15 @@ def init_db() -> None:
 NEW_COLUMNS = [
     ("search_profiles", "under_10", "BOOLEAN NOT NULL DEFAULT FALSE"),
     ("jobs", "posted_ago", "VARCHAR(50) NOT NULL DEFAULT ''"),
+    ("jobs", "company_url", "VARCHAR(500) NOT NULL DEFAULT ''"),
+    ("jobs", "company_size_band", "VARCHAR(50) NOT NULL DEFAULT ''"),
+    ("jobs", "company_size_min", "INTEGER"),
+    ("jobs", "company_size_max", "INTEGER"),
+    ("companies", "linkedin_url", "VARCHAR(500) NOT NULL DEFAULT ''"),
+    ("companies", "size_band", "VARCHAR(50) NOT NULL DEFAULT ''"),
+    ("companies", "size_min", "INTEGER"),
+    ("companies", "size_max", "INTEGER"),
+    ("companies", "size_checked_at", "TIMESTAMP WITH TIME ZONE"),
 ]
 
 

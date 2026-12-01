@@ -20,6 +20,16 @@ class Settings(BaseSettings):
     search_work_types: str = "1,2,3"  # 1 on-site, 2 remote, 3 hybrid
     search_pages: int = 2  # 10 jobs per page
 
+    # Only notify about companies this big. 501 is a LinkedIn band edge, so "more than
+    # 500 people" is exactly the 501-1,000 band and up. 0 turns the check off.
+    min_company_size: int = 501
+    # LinkedIn refuses a lot of company pages (HTTP 999). True = still notify about a
+    # job whose company size we could not read, with a warning on the message.
+    # False = only notify when the size is confirmed.
+    notify_unknown_company_size: bool = True
+    company_size_cache_days: int = 30     # how long a size we did read is reused
+    company_size_retry_days: int = 1      # how soon to retry one we could not read
+
     # LLM providers
     ai_providers: str = "gemini,gemini2,mistral,cerebras,groq"
     gemini_api_key: str = ""

@@ -17,6 +17,9 @@ Built because the best roles get hundreds of applicants in the first hour.
 - **No LinkedIn login**: only the public, logged-out job pages are read, so your account is never at risk.
 - **LLM fit check**: rules first (years asked, senior titles, blocked companies, duplicates), then an
   LLM returns a validated verdict with a match score, matched skills and missing skills.
+- **Company size rule**: only companies above `MIN_COMPANY_SIZE` (default 501, i.e. more than
+  500 employees) are sent. The size is read from the public company page, cached per company,
+  and checked before the JD download and the LLM call, so a small company costs nothing.
 - **Provider fallback**: Gemini, Groq, Mistral and Cerebras are tried in order, so one rate limit
   never stops a scan. All of them have free tiers.
 - **Useful Telegram alerts**: match score, applicant count, how long ago it was posted, a warning
@@ -31,7 +34,7 @@ Built because the best roles get hundreds of applicants in the first hour.
 cron-job.org (every 5 min) ──> Render: /cron/scan ──> GitHub Actions: workflow_dispatch
 Telegram "run now" ────────────────┘                        │
                                                             ▼
-            LinkedIn guest search ──> job details ──> rules ──> LLM verdict ──> Telegram
+   LinkedIn guest search ──> rules ──> company size ──> job details ──> LLM verdict ──> Telegram
                                                             │
                                                      Postgres (Neon)
                                                             │
@@ -77,7 +80,26 @@ python -m pytest -q               # tests, no keys needed
 ```
 
 All settings are in [.env.example](.env.example): search keywords, location, time window,
-work types (on-site, remote, hybrid) and the LLM provider order.
+work types (on-site, remote, hybrid), the minimum company size and the LLM provider order.
+
+### The company size rule
+
+LinkedIn's job pages carry no employee count, so the company page is read once per company
+and cached (`companies.size_band`). Only the base URL works; `/company/<slug>/about/` always
+answers HTTP 999 to logged-out visitors, and even the base URL is refused often, so
+"size unknown" is a normal outcome.
+
+LinkedIn's own bands are used, and 500 happens to sit exactly on a band edge:
+
+| Band | More than 500? |
+|---|---|
+| 1 / 2-10 / 11-50 / 51-200 / 201-500 | no, skipped |
+| 501-1,000 / 1,001-5,000 / 5,001-10,000 / 10,001+ | yes, sent |
+
+When the size cannot be read, `NOTIFY_UNKNOWN_COMPANY_SIZE` decides: `true` (the default)
+sends the job with a warning on the message, `false` skips it. The page's JSON-LD
+`numberOfEmployees` is only the count of members who list the company and undercounts
+badly, so it is used to *accept* a company but never to reject one.
 
 ## Project layout
 
