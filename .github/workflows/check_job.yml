@@ -1,0 +1,28 @@
+name: Check job status
+
+# Manual, read-only admin task: print one job's current status and evaluation by
+# its LinkedIn job id, for debugging without needing the database URL locally.
+on:
+  workflow_dispatch:
+    inputs:
+      linkedin_id:
+        description: "LinkedIn job id, e.g. 4496250712"
+        required: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - run: python scripts/check_job.py "${{ inputs.linkedin_id }}"
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
