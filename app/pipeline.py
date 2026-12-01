@@ -20,8 +20,8 @@ from app.config import get_settings
 from app.db import init_db, release_lock, session_scope, try_lock
 from app.filters import company_size, effective_profile, get_setting, set_setting
 from app.judge import judge, pre_filter, size_filter
-from app.linkedin.detail import fetch_detail
 from app.linkedin import search as search_mod
+from app.linkedin.detail import fetch_detail
 from app.linkedin.search import HEADERS, dedupe, search
 from app.llm.client import AllProvidersFailed
 from app.models import Evaluation, Job, SearchProfile
@@ -45,13 +45,23 @@ def ensure_default_profile(session) -> None:
 
 
 def collect_new_jobs(session, client: httpx.Client, stats: dict | None = None) -> int:
-    """Search every active profile and store jobs we have not seen before."""
+    """Search every active profile and store jobs we have not seen before.
+
+    Commits after every keyword rather than once at the end. With one keyword the
+    whole loop used to finish fast enough that holding a single open transaction
+    never mattered; with several keywords (each a LinkedIn search plus a 2-4s sleep,
+    more with a 429 backoff) the transaction can sit idle long enough that Neon's
+    pooler kills it with "idle in transaction timeout" before the final flush ever
+    runs, losing every job found in the run. Committing per keyword keeps each open
+    transaction to one quick INSERT, with no network I/O inside it.
+    """
     stats = stats if stats is not None else {}
     stats["listed"] = 0
     pages = get_settings().search_pages
     seen = set(session.scalars(select(Job.linkedin_id)))
     added = 0
-    for profile in session.scalars(select(SearchProfile).where(SearchProfile.active.is_(True))):
+    profiles = session.scalars(select(SearchProfile).where(SearchProfile.active.is_(True))).all()
+    for profile in profiles:
         for keyword in profile.keyword_list:
             cards = search(keyword, hours=profile.hours, work_types=profile.work_types,
                            geo_id=profile.geo_id, pages=pages, client=client, under_10=profile.under_10)
@@ -63,8 +73,8 @@ def collect_new_jobs(session, client: httpx.Client, stats: dict | None = None) -
                                 location=card.location, url=card.url, posted_at=card.posted_at,
                                 company_url=card.company_url, search_profile_id=profile.id))
                 added += 1
+            session.commit()
             time.sleep(random.uniform(2, 4))
-    session.flush()
     return added
 
 
