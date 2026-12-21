@@ -2,7 +2,9 @@ name: Scan LinkedIn jobs
 
 on:
   schedule:
-    - cron: "3-59/10 * * * *"  # every 10 minutes at :03, :13, ... (off the busy top of the hour)
+    # every 15 minutes at :03, :18, :33, :48 (off the busy top of the hour). GitHub
+    # silently drops a lot of fires at a 10-minute interval - 15 is more reliable.
+    - cron: "3-59/15 * * * *"
   workflow_dispatch:         # "Run workflow" button, or started by the dashboard server
     inputs:
       source:
