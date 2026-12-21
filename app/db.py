@@ -1,5 +1,6 @@
 """Database engine and session. SQLite locally, Postgres (Neon) in production."""
 from contextlib import contextmanager
+from pathlib import Path
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
@@ -21,6 +22,10 @@ def _make_engine():
     kwargs = {"pool_pre_ping": True}
     if url.startswith("sqlite"):
         kwargs["connect_args"] = {"check_same_thread": False}
+        # sqlite creates the file but not missing parent folders, e.g. sqlite:///data/x.db
+        path = url.split("///", 1)[-1]
+        if path not in ("", ":memory:"):
+            Path(path).resolve().parent.mkdir(parents=True, exist_ok=True)
     return create_engine(url, **kwargs)
 
 

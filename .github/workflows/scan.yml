@@ -16,6 +16,9 @@ concurrency:
   group: scan
   cancel-in-progress: false  # never run two scans at once
 
+permissions:
+  contents: write  # needed only for the DB_FALLBACK commit step below
+
 jobs:
   scan:
     runs-on: ubuntu-latest
@@ -30,10 +33,16 @@ jobs:
 
       - run: pip install -r requirements.txt
 
+      # TEMPORARY: Neon's jobhunt project hit its free-plan compute quota (paused
+      # until it resets on Jan 1, 2027). While vars.DB_FALLBACK is "true", state
+      # lives in data/scan_fallback.db, committed back to the repo each run, instead
+      # of Neon. Flip DB_FALLBACK to "false" (or delete the variable) once Neon is
+      # back; the next run then goes back to writing to secrets.DATABASE_URL.
       - name: Run one scan
         run: python -m app.pipeline
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_URL: ${{ vars.DB_FALLBACK == 'true' && 'sqlite:///data/scan_fallback.db' || secrets.DATABASE_URL }}
+          RESUME_TEXT: ${{ secrets.RESUME_TEXT }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -49,3 +58,17 @@ jobs:
           NOTIFY_UNKNOWN_COMPANY_SIZE: ${{ vars.NOTIFY_UNKNOWN_COMPANY_SIZE || 'true' }}
           SCAN_SOURCE: ${{ inputs.source || 'github' }}
           NOTIFY_SUMMARY: ${{ inputs.notify_summary || 'false' }}
+
+      - name: Save fallback DB back to the repo
+        if: ${{ always() && vars.DB_FALLBACK == 'true' }}
+        run: |
+          if [ -f data/scan_fallback.db ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add -f data/scan_fallback.db
+            if ! git diff --cached --quiet; then
+              git commit -m "scan: update fallback db [skip ci]"
+              git pull --rebase origin main
+              git push
+            fi
+          fi

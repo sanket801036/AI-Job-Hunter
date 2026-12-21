@@ -7,6 +7,9 @@ on:
     - cron: "17 3 * * *"
   workflow_dispatch:
 
+permissions:
+  contents: write  # needed only for the DB_FALLBACK commit step below
+
 jobs:
   cleanup:
     runs-on: ubuntu-latest
@@ -23,4 +26,19 @@ jobs:
 
       - run: python scripts/cleanup_old_jobs.py
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_URL: ${{ vars.DB_FALLBACK == 'true' && 'sqlite:///data/scan_fallback.db' || secrets.DATABASE_URL }}
+
+      # same fallback-db commit as scan.yml - see its comment for when to turn this off
+      - name: Save fallback DB back to the repo
+        if: ${{ always() && vars.DB_FALLBACK == 'true' }}
+        run: |
+          if [ -f data/scan_fallback.db ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add -f data/scan_fallback.db
+            if ! git diff --cached --quiet; then
+              git commit -m "cleanup: update fallback db [skip ci]"
+              git pull --rebase origin main
+              git push
+            fi
+          fi

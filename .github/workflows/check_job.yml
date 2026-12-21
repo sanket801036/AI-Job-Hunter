@@ -25,4 +25,4 @@ jobs:
 
       - run: python scripts/check_job.py "${{ inputs.linkedin_id }}"
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_URL: ${{ vars.DB_FALLBACK == 'true' && 'sqlite:///data/scan_fallback.db' || secrets.DATABASE_URL }}

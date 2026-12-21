@@ -9,6 +9,7 @@ Job statuses written here:
   notified     sent to Telegram
 """
 import logging
+import os
 import random
 import time
 from datetime import datetime, timezone
@@ -117,10 +118,12 @@ def process_job(session, job: Job, client: httpx.Client, profile: dict) -> str:
         time.sleep(random.uniform(2, 5))
 
     sp = job.search_profile
+    # RESUME_TEXT: fallback for the DB-less scan (no Resume row to upload a file to yet)
+    resume_text = sp.resume.text if sp and sp.resume else os.getenv("RESUME_TEXT", "")
     verdict, provider = judge(
         job.title, job.company, job.location, job.description,
         looking_for=sp.name if sp else "AI Engineer",
-        resume_text=sp.resume.text if sp and sp.resume else "",
+        resume_text=resume_text,
         profile=profile,
     )
     session.add(Evaluation(job=job, provider=provider, **verdict.model_dump()))
