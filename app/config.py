@@ -30,6 +30,10 @@ class Settings(BaseSettings):
     company_size_cache_days: int = 30     # how long a size we did read is reused
     company_size_retry_days: int = 1      # how soon to retry one we could not read
 
+    # Jobs older than this (by found_at) are deleted by scripts/cleanup_old_jobs.py,
+    # unless there is an Application on them - that history is kept forever.
+    job_retention_days: int = 45
+
     # LLM providers
     ai_providers: str = "gemini,gemini2,mistral,cerebras,groq"
     gemini_api_key: str = ""

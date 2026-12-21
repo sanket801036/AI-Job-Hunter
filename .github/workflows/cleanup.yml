@@ -1,0 +1,26 @@
+name: Cleanup old jobs
+
+# Keeps the jobs table small so the Neon free-tier quota (storage/compute) doesn't
+# get hit again from scanning every 10 minutes. Runs once a day, off-peak.
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - run: python scripts/cleanup_old_jobs.py
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
